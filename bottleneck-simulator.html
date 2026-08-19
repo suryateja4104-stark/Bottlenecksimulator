@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow &amp; Constraint Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=Chivo+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0B2A3B; --ink-2:#3E5C6E; --ink-3:#77909F;
+  --water-1:#22B8CF; --water-2:#1E7FC2; --water-deep:#125E93;
+  --throttle:#D9761F; --critical:#C93B37; --ok:#12876F; --leak:#8E7CC3;
+  --glass:rgba(255,255,255,.55); --glass-2:rgba(255,255,255,.42);
+  --edge:rgba(255,255,255,.8); --hair:rgba(11,42,59,.11);
+  --shadow:0 10px 30px -12px rgba(18,94,147,.38); --r:18px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;font-family:'Inter Tight',system-ui,sans-serif;color:var(--ink);overflow:hidden;
+  background:
+    radial-gradient(1100px 700px at 12% -10%, #D8F1F7 0%, transparent 60%),
+    radial-gradient(900px 800px at 92% 8%, #E6E2F8 0%, transparent 62%),
+    radial-gradient(1000px 700px at 60% 110%, #DCEEF9 0%, transparent 60%),
+    linear-gradient(170deg,#EFF7FA 0%,#E4EDF8 55%,#EDE9F7 100%);
+  background-attachment:fixed;
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.glass{
+  background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--edge);border-radius:var(--r);box-shadow:var(--shadow);
+}
+.app{height:100vh;display:flex;flex-direction:column;gap:12px;padding:12px}
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;line-height:1;margin-right:4px}
+.brand b{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:18px;letter-spacing:-.02em}
+.brand span{font-family:'Chivo Mono',monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
+.sep{width:1px;height:30px;background:var(--hair)}
+.field{display:flex;align-items:center;gap:6px}
+.field label,.lbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-family:'Chivo Mono',monospace}
+.inp{background:rgba(255,255,255,.66);border:1px solid var(--edge);border-radius:10px;padding:6px 9px;
+  font-family:'Chivo Mono',monospace;font-size:12.5px;width:72px;outline:none}
+.inp.wide{width:112px;font-family:'Inter Tight',sans-serif}
+.inp:focus-visible{border-color:var(--water-2);box-shadow:0 0 0 3px rgba(34,184,207,.24)}
+select.inp{width:auto;cursor:pointer}
+.btn{background:rgba(255,255,255,.66);border:1px solid var(--edge);border-radius:11px;padding:7px 13px;
+  font-size:13px;font-weight:500;transition:.16s;white-space:nowrap}
+.btn:hover{background:#fff;transform:translateY(-1px)}
+.btn:focus-visible{outline:2px solid var(--water-2);outline-offset:2px}
+.btn.primary{background:linear-gradient(160deg,var(--water-1),var(--water-2));color:#fff;border-color:rgba(255,255,255,.5)}
+.btn.ghost{background:transparent}
+.btn.del{color:#A8302C;border-color:rgba(201,59,55,.35)}
+.spacer{flex:1}
+main{flex:1;display:flex;gap:12px;min-height:0}
+
+#stage{position:relative;flex:1;min-width:0;overflow:auto}
+#board{position:relative;width:2400px;height:1400px;min-width:100%;min-height:100%}
+#wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.hint{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;color:var(--ink-3);pointer-events:none;max-width:400px}
+.hint b{display:block;font-family:'Bricolage Grotesque',sans-serif;font-size:20px;color:var(--ink-2);margin-bottom:6px;font-weight:600}
+.hint span{font-size:13.5px;line-height:1.6}
+
+/* ---------- step card ---------- */
+.node{position:absolute;width:196px;border-radius:16px;user-select:none;
+  background:var(--glass-2);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid var(--edge);box-shadow:0 8px 22px -10px rgba(18,94,147,.4);transition:box-shadow .2s,border-color .2s}
+.node .tank{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:15px}
+.node .water{position:absolute;left:0;right:0;bottom:0;height:0%;
+  background:linear-gradient(180deg,rgba(34,184,207,.46),rgba(18,94,147,.5));transition:height .5s cubic-bezier(.4,0,.2,1),background .4s}
+.node .wave{position:absolute;left:0;right:0;top:-9px;height:11px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath d='M0 12 Q 15 2 30 12 T 60 12 T 90 12 T 120 12 V20 H0Z' fill='%23ffffff' fill-opacity='.55'/%3E%3C/svg%3E");
+  background-size:120px 11px;background-repeat:repeat-x;animation:swell 3.2s linear infinite}
+.node .wave.b{top:-6px;opacity:.5;animation-duration:4.8s;animation-direction:reverse}
+@keyframes swell{from{background-position-x:0}to{background-position-x:120px}}
+.node .body{position:relative;padding:11px 12px 10px;cursor:grab}
+.node.dragging .body{cursor:grabbing}
+.node .nm{font-size:14px;font-weight:600;line-height:1.25;letter-spacing:-.01em;margin-bottom:9px}
+.stats{display:flex;gap:10px;align-items:flex-end}
+.st{display:flex;flex-direction:column;gap:2px;min-width:0}
+.st em{font-style:normal;font-family:'Chivo Mono',monospace;font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
+.st b{font-family:'Chivo Mono',monospace;font-size:13px;font-weight:700;line-height:1;white-space:nowrap}
+.st.load{margin-left:auto;text-align:right}
+.st.load em{color:var(--ink-3)}
+.node.sel{border-color:var(--water-2);box-shadow:0 0 0 3px rgba(34,184,207,.3),0 10px 26px -10px rgba(18,94,147,.5)}
+.node.bn{border-color:rgba(217,118,31,.9)}
+.node.bn .water{background:linear-gradient(180deg,rgba(235,165,90,.45),rgba(214,105,45,.5))}
+.node.starved{opacity:.6}
+.node.choke{animation:pulse 1.9s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(201,59,55,.32),0 8px 22px -10px rgba(18,94,147,.4)}50%{box-shadow:0 0 0 10px rgba(201,59,55,0),0 8px 22px -10px rgba(18,94,147,.4)}}
+.tag{position:absolute;top:-11px;left:11px;z-index:4;font-family:'Chivo Mono',monospace;font-size:9.5px;font-weight:700;
+  letter-spacing:.1em;padding:3.5px 9px;border-radius:8px;color:#fff;text-transform:uppercase;white-space:nowrap;
+  background:var(--throttle);box-shadow:0 3px 9px -3px rgba(217,118,31,.9);border:1px solid rgba(255,255,255,.45)}
+.tag.crit{background:var(--critical);box-shadow:0 3px 9px -3px rgba(201,59,55,.9)}
+.tag.leak{background:var(--leak);left:auto;right:11px;box-shadow:0 3px 9px -3px rgba(142,124,195,.9)}
+.port{position:absolute;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:#fff;border:2px solid var(--water-2);z-index:3}
+.port.out{right:-7px;cursor:crosshair}
+.port.out:hover{transform:scale(1.35);background:var(--water-1)}
+.port.in{left:-7px;background:rgba(255,255,255,.85);border-color:var(--ink-3)}
+.queue{position:absolute;left:0;right:0;top:-34px;height:26px;display:flex;align-items:flex-end;gap:2px;justify-content:center;pointer-events:none;z-index:2}
+.queue i{width:4px;background:linear-gradient(180deg,var(--throttle),rgba(217,118,31,.3));border-radius:2px 2px 0 0}
+
+.pipe-bed{fill:none;stroke:rgba(11,42,59,.09);stroke-linecap:round}
+.pipe{fill:none;stroke-linecap:round;stroke:url(#flowgrad)}
+.pipe-hit{fill:none;stroke:transparent;stroke-width:20px;cursor:pointer}
+.pipe.sel{stroke:var(--water-deep)}
+.drop{fill:rgba(255,255,255,.94)}
+.temp{fill:none;stroke:var(--water-2);stroke-width:3;stroke-dasharray:6 6;opacity:.8}
+
+.rail{width:366px;flex:0 0 366px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-right:2px}
+.card{padding:15px 16px}
+.card h3{margin:0 0 12px;font-family:'Chivo Mono',monospace;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:500;display:flex;align-items:center;gap:8px}
+.card h3:after{content:'';flex:1;height:1px;background:var(--hair)}
+.big{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:38px;line-height:.95;letter-spacing:-.035em;display:flex;align-items:baseline;gap:8px}
+.big small{font-family:'Chivo Mono',monospace;font-size:10.5px;font-weight:400;letter-spacing:.04em;color:var(--ink-3);text-transform:uppercase}
+.money{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:23px;letter-spacing:-.02em;margin-top:12px;display:flex;align-items:baseline;gap:8px}
+.money small{font-family:'Chivo Mono',monospace;font-size:10px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.1em}
+.subline{margin-top:10px;font-size:12.5px;color:var(--ink-2);line-height:1.55}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px dashed var(--hair);font-size:12.5px}
+.kv:last-child{border-bottom:0}
+.kv span{color:var(--ink-2)}
+.kv b{font-family:'Chivo Mono',monospace;font-weight:500;font-size:12.5px;text-align:right}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;font-size:11px;font-family:'Chivo Mono',monospace;background:rgba(34,184,207,.14);color:var(--water-deep)}
+.pill.warn{background:rgba(217,118,31,.16);color:#93500F}
+.pill.bad{background:rgba(201,59,55,.14);color:#96201D}
+.pill.good{background:rgba(18,135,111,.15);color:#0B6552}
+.row{display:flex;gap:9px;margin-bottom:10px}
+.row .f{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.row .f input,.row .f select{width:100%}
+.slab{margin:12px 0 4px}
+.slab .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.slab .top b{font-family:'Chivo Mono',monospace;font-size:15px;font-weight:700}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:7px;border-radius:99px;outline:none;
+  background:linear-gradient(90deg,var(--water-1),var(--throttle),var(--critical));box-shadow:inset 0 1px 3px rgba(11,42,59,.18)}
+input[type=range].cool{background:linear-gradient(90deg,rgba(34,184,207,.3),var(--ok))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:19px;height:19px;border-radius:50%;background:#fff;
+  border:2px solid var(--water-2);box-shadow:0 2px 7px rgba(18,94,147,.4);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;background:#fff;border:2px solid var(--water-2);cursor:pointer}
+.sw{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.45);border:1px solid var(--edge);cursor:pointer;margin-bottom:2px}
+.sw input{appearance:none;-webkit-appearance:none;width:38px;height:21px;border-radius:99px;background:rgba(11,42,59,.16);position:relative;transition:.2s;cursor:pointer;margin:0;flex:0 0 38px}
+.sw input:after{content:'';position:absolute;top:2.5px;left:2.5px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw input:checked{background:var(--throttle)}
+.sw input:checked:after{transform:translateX(17px)}
+.sw div{font-size:12.5px;font-weight:500}
+.sw small{display:block;color:var(--ink-3);font-size:11px;font-weight:400;margin-top:1px}
+.empty{font-size:12.5px;color:var(--ink-3);line-height:1.6;margin:0}
+table.grid{width:100%;border-collapse:collapse;font-size:11.5px}
+table.grid th{text-align:left;font-family:'Chivo Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-weight:500;padding:0 0 6px}
+table.grid td{padding:5px 0;border-top:1px solid var(--hair);font-family:'Chivo Mono',monospace}
+table.grid td.n{font-family:'Inter Tight',sans-serif;font-weight:500;max-width:108px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.grid tr.hot td{color:#96201D}
+table.grid tr.warm td{color:#93500F}
+table.grid th.r,table.grid td.r{text-align:right}
+.bar{height:6px;border-radius:99px;background:rgba(11,42,59,.09);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--water-1),var(--water-2));transition:width .45s}
+.bar i.hot{background:linear-gradient(90deg,var(--throttle),var(--critical))}
+.stack{display:flex;height:13px;border-radius:99px;overflow:hidden;background:rgba(11,42,59,.08);margin:2px 0 9px}
+.stack i{height:100%;transition:width .45s}
+.stack i.s{background:linear-gradient(90deg,var(--water-1),var(--water-2))}
+.stack i.c{background:linear-gradient(90deg,var(--throttle),var(--critical))}
+.stack i.q{background:var(--leak)}
+.chart{width:100%;height:112px;display:block;margin-top:4px}
+.legend{display:flex;gap:12px;font-family:'Chivo Mono',monospace;font-size:9.5px;color:var(--ink-3);margin-top:6px;flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.danger{color:#96201D}
+.foot{display:flex;gap:8px;margin-top:12px}
+.foot .btn{flex:1;text-align:center}
+/* ---------- import sheet ---------- */
+.sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:26px;
+  background:rgba(11,42,59,.3);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.sheet[hidden]{display:none}
+.sheet-card{width:min(760px,100%);max-height:88vh;display:flex;flex-direction:column;padding:18px 20px 20px;background:rgba(255,255,255,.82)}
+.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.sheet-head b{display:block;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:20px;letter-spacing:-.02em}
+.sheet-head span{display:block;margin-top:4px;font-family:'Chivo Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.tabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--hair);padding-bottom:2px}
+.tab{background:none;border:0;padding:8px 12px;font-size:13px;font-weight:500;color:var(--ink-3);border-bottom:2px solid transparent;margin-bottom:-3px}
+.tab.on{color:var(--ink);border-bottom-color:var(--water-2)}
+.pane{display:flex;flex-direction:column;min-height:0;flex:1}
+.pane[hidden]{display:none}
+.tmpl-steps{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.tmpl-step{flex:1;min-width:120px;background:rgba(34,184,207,.08);border:1px solid rgba(34,184,207,.25);border-radius:12px;padding:10px 12px}
+.tmpl-step em{display:block;font-style:normal;font-family:'Chivo Mono',monospace;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--water-deep);margin-bottom:4px;font-weight:700}
+.tmpl-step span{font-size:12px;color:var(--ink-2);line-height:1.45}
+.note{margin:0 0 10px;font-size:12.5px;line-height:1.55;color:var(--ink-2)}
+.sheet textarea{flex:1;min-height:270px;resize:vertical;width:100%;padding:12px 13px;border-radius:12px;
+  border:1px solid var(--edge);background:rgba(255,255,255,.75);font-family:'Chivo Mono',monospace;
+  font-size:11.5px;line-height:1.65;color:var(--ink);outline:none;white-space:pre}
+.sheet textarea:focus-visible{border-color:var(--water-2);box-shadow:0 0 0 3px rgba(34,184,207,.22)}
+.sheet-foot{display:flex;align-items:center;gap:9px;margin-top:12px}
+.ok-note{font-family:'Chivo Mono',monospace;font-size:11px;color:var(--ok)}
+.err{margin-top:10px;padding:10px 12px;border-radius:11px;background:rgba(201,59,55,.1);
+  border:1px solid rgba(201,59,55,.3);color:#8C1E1B;font-size:12.5px;line-height:1.55;white-space:pre-wrap}
+.err[hidden]{display:none}
+@media (max-width:1100px){
+  body{overflow:auto}.app{height:auto}main{flex-direction:column}
+  #stage{height:64vh;flex:none}.rail{width:auto;flex:none;overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar glass">
+    <div class="brand"><b>Flow &amp; Constraint Simulator</b><span>value chain · capacity · quality · money</span></div>
+    <div class="sep"></div>
+    <div class="field">
+      <label for="demand">Work arriving</label>
+      <input class="inp" id="demand" type="number" min="0" step="1" value="100">
+      <input class="inp wide" id="unitName" value="applications" aria-label="What flows through the chain">
+      <label for="unit">per</label>
+      <select class="inp" id="unit"><option>hour</option><option selected>day</option><option>week</option><option>month</option></select>
+    </div>
+    <div class="sep"></div>
+    <div class="field">
+      <label for="value">Worth each</label>
+      <select class="inp" id="cur"><option selected>₹</option><option>$</option><option>€</option><option>£</option></select>
+      <input class="inp" id="value" type="number" min="0" step="1" value="4000">
+    </div>
+    <div class="sep"></div>
+    <button class="btn primary" id="addStep">Add step</button>
+    <select class="inp" id="preset">
+      <option value="">Load an example…</option>
+      <option value="airindia">Air India turnaround</option>
+      <option value="loan">Home loan processing</option>
+      <option value="funnel">B2B sales funnel</option>
+      <option value="clinic">Outpatient clinic</option>
+      <option value="line">Assembly line</option>
+      <option value="ecom">E-commerce fulfilment</option>
+      <option value="prep">Placement prep pipeline</option>
+    </select>
+    <div class="spacer"></div>
+    <button class="btn" id="importBtn">Import data</button>
+    <button class="btn ghost" id="exportBtn">Save CSV</button>
+    <button class="btn ghost" id="clearBtn">Clear</button>
+  </header>
+
+  <main>
+    <section class="glass" id="stage">
+      <div id="board">
+        <svg id="wires">
+          <defs>
+            <linearGradient id="flowgrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#22B8CF"/><stop offset="100%" stop-color="#1E7FC2"/></linearGradient>
+            <linearGradient id="chokegrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#EBA55A"/><stop offset="100%" stop-color="#C93B37"/></linearGradient>
+          </defs>
+        </svg>
+        <div class="hint" id="hint">
+          <b>Start with an empty chain</b>
+          <span>Double-click anywhere to place a step, or load an example. Drag the blue dot on a step's right edge onto another step to lay a pipe. Already have the process written down? Use Import data and paste it in.</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="rail">
+      <div class="card glass">
+        <h3>What comes out the end</h3>
+        <div class="big"><span id="thruVal">0</span><small id="thruUnit">per day</small></div>
+        <div class="money"><span id="valVal">—</span><small id="valLbl">value delivered per day</small></div>
+        <div class="subline" id="thruLine">Add steps to see where the flow chokes.</div>
+      </div>
+
+      <div class="card glass">
+        <h3>Where the work goes</h3>
+        <div id="leakBox"><p class="empty">Nothing to measure yet.</p></div>
+      </div>
+
+      <div class="card glass">
+        <h3>The constraint</h3>
+        <div id="bnBox"><p class="empty">No active constraint yet.</p></div>
+      </div>
+
+      <div class="card glass">
+        <h3>What if I relieve it</h3>
+        <div id="whatif"><p class="empty">Mark a step as a bottleneck to run a relief scenario.</p></div>
+      </div>
+
+      <div class="card glass">
+        <h3>Step settings</h3>
+        <div id="inspector"><p class="empty">Select a step on the canvas to edit its capacity, quality, cost and constraint severity.</p></div>
+      </div>
+
+      <div class="card glass">
+        <h3>Every step</h3>
+        <div id="tableBox"><p class="empty">Nothing to measure yet.</p></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card glass">
+    <div class="sheet-head">
+      <div>
+        <b>Bring in your own chain</b>
+        <span>describe the process to an LLM, paste back what it returns</span>
+      </div>
+      <button class="btn ghost" id="sheetClose">Close</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-t="template">Template</button>
+      <button class="tab" data-t="ask">1 · Prompt the LLM</button>
+      <button class="tab" data-t="paste">2 · Paste result</button>
+    </div>
+    <div class="pane" id="pane-template">
+      <div class="tmpl-steps">
+        <div class="tmpl-step"><em>Step 1</em><span>Copy the template below to your clipboard</span></div>
+        <div class="tmpl-step"><em>Step 2</em><span>Open any LLM (ChatGPT, Claude, Gemini…) and describe your process</span></div>
+        <div class="tmpl-step"><em>Step 3</em><span>Paste the template and ask the LLM to fill in the numbers</span></div>
+        <div class="tmpl-step"><em>Step 4</em><span>Copy the LLM's reply → switch to "2 · Paste result" → Build the flow</span></div>
+      </div>
+      <textarea id="templateBox" readonly spellcheck="false" style="flex:1;min-height:200px;resize:vertical"></textarea>
+      <div class="sheet-foot">
+        <button class="btn primary" id="copyTemplate">Copy template to clipboard</button>
+        <button class="btn ghost" id="tmplDl">Download blank template</button>
+        <span class="ok-note" id="tmplCopyNote" hidden>Copied ✓</span>
+      </div>
+    </div>
+    <div class="pane" id="pane-ask" hidden>
+      <p class="note">Copy this prompt, fill in your process description where indicated, and send it to any LLM. It replies with a table in exactly the format the simulator expects — nothing to reformat by hand.</p>
+      <textarea id="promptBox" readonly spellcheck="false"></textarea>
+      <div class="sheet-foot">
+        <button class="btn primary" id="copyPrompt">Copy prompt</button>
+        <span class="ok-note" id="copyNote" hidden>Copied ✓</span>
+      </div>
+    </div>
+    <div class="pane" id="pane-paste" hidden>
+      <p class="note">Paste the reply here. Plain CSV or a markdown table both work, with or without code fences.</p>
+      <textarea id="pasteBox" spellcheck="false" placeholder="#unit_name=orders&#10;#period=day&#10;#arriving=500&#10;id,step_name,capacity,time_taken_min,pass_rate_pct,cost_per_unit,is_bottleneck,severity_pct,feeds_into&#10;S1,Order intake,600,10,98,15,no,0,S2"></textarea>
+      <div class="err" id="pasteErr" hidden></div>
+      <div class="sheet-foot">
+        <button class="btn primary" id="buildBtn">Build the flow</button>
+        <button class="btn ghost" id="fileBtn">Or upload a file</button>
+        <input type="file" id="importFile" accept=".csv,.json,.txt,text/csv,application/json" hidden>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================== state ============================== */
+const S = { nodes:[], edges:[], demand:100, unit:'day', unitName:'applications', cur:'₹', value:4000,
+            sel:null, selEdge:null, relief:0, target:null, reliefCost:0, seq:1 };
+const board = document.getElementById('board'), wires = document.getElementById('wires');
+const stage = document.getElementById('stage'), hint = document.getElementById('hint');
+const els = {}, wireEls = {};
+const uid = p => p + (S.seq++);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const fmt = n => (!isFinite(n) ? '∞' : Math.abs(n) >= 100 ? Math.round(n).toLocaleString('en-IN') : (Math.round(n*10)/10).toLocaleString('en-IN'));
+function money(v){
+  if(!isFinite(v)) return '—';
+  const c = S.cur, a = Math.abs(v), sign = v < 0 ? '−' : '';
+  if(c === '₹'){
+    if(a >= 1e7) return sign+c+(a/1e7).toFixed(a>=1e8?0:1)+' Cr';
+    if(a >= 1e5) return sign+c+(a/1e5).toFixed(a>=1e6?0:1)+' L';
+  } else {
+    if(a >= 1e9) return sign+c+(a/1e9).toFixed(1)+'B';
+    if(a >= 1e6) return sign+c+(a/1e6).toFixed(1)+'M';
+    if(a >= 1e4) return sign+c+Math.round(a/1e3)+'K';
+  }
+  return sign+c+Math.round(a).toLocaleString(c==='₹'?'en-IN':'en-US');
+}
+function newNode(x, y, o){
+  return Object.assign({ id:uid('n'), name:'New step', x, y, capacity:100, procTime:60,
+    isBn:false, severity:30, pass:100, cost:0, arrival:null }, o||{});
+}
+
+/* ============================== engine ============================== */
+function effCap(n, relief){
+  const sev = n.isBn ? clamp(n.severity - (relief||0), 0, 100) : 0;
+  return n.capacity * (1 - sev/100);
+}
+function order(){
+  const indeg = {}, adj = {};
+  S.nodes.forEach(n => { indeg[n.id]=0; adj[n.id]=[]; });
+  S.edges.forEach(e => { if(indeg[e.to]!==undefined && adj[e.from]){ indeg[e.to]++; adj[e.from].push(e.to); } });
+  const q = S.nodes.filter(n => indeg[n.id]===0).map(n=>n.id), out=[];
+  while(q.length){ const id=q.shift(); out.push(id); adj[id].forEach(t=>{ if(--indeg[t]===0) q.push(t); }); }
+  const looped = out.length !== S.nodes.length;
+  if(looped) S.nodes.forEach(n => { if(out.indexOf(n.id)<0) out.push(n.id); });
+  return { seq:out, looped };
+}
+const PERIOD = { hour:60, day:1440, week:10080, month:43200 };
+function waitAt(util, n, backlog, cap){
+  if(util < 0.995) return n.procTime * (util*util) / (1 - util);
+  if(!cap) return Infinity;
+  return (backlog / cap) * (PERIOD[S.unit] || 1440);
+}
+
+function simulate(cfg){
+  cfg = cfg || {};
+  const relOf = id => (id === cfg.target ? (cfg.relief||0) : 0);
+  const byId = {}; S.nodes.forEach(n => byId[n.id] = n);
+  const { seq, looped } = order();
+  const inflow={}, out={}, cap={}, util={}, backlog={}, lead={}, dropped={}, cost={}, flowOn={};
+  S.nodes.forEach(n => { inflow[n.id]=0; cap[n.id] = cfg.ignoreCaps ? Infinity : effCap(n, relOf(n.id)); });
+  const hasIn = {}; S.edges.forEach(e => hasIn[e.to]=true);
+  S.nodes.forEach(n => { if(!hasIn[n.id]) inflow[n.id] = (n.arrival===null||n.arrival===undefined) ? S.demand : n.arrival; });
+
+  seq.forEach(id => {
+    const n = byId[id]; if(!n) return;
+    const c = cap[id], processed = Math.min(inflow[id], c);
+    const pass = cfg.ignoreQuality ? 1 : clamp(n.pass,0,100)/100;
+    out[id] = processed * pass;
+    dropped[id] = processed * (1-pass);
+    backlog[id] = Math.max(0, inflow[id] - c);
+    util[id] = c > 0 ? (isFinite(c) ? inflow[id]/c : 0) : (inflow[id] > 0 ? Infinity : 0);
+    cost[id] = processed * (n.cost||0);
+    const ups = S.edges.filter(e => e.to === id);
+    const upLead = ups.length ? Math.max.apply(null, ups.map(e => lead[e.from] || 0)) : 0;
+    lead[id] = upLead + n.procTime + waitAt(util[id], n, backlog[id], c);
+    const outs = S.edges.filter(e => e.from === id);
+    const tot = outs.reduce((s,e) => s + (e.share||1), 0) || 1;
+    outs.forEach(e => { const f = out[id]*((e.share||1)/tot); flowOn[e.id] = f; inflow[e.to] = (inflow[e.to]||0) + f; });
+  });
+
+  const hasOut = {}; S.edges.forEach(e => hasOut[e.from]=true);
+  const sinks = S.nodes.filter(n => !hasOut[n.id]);
+  const throughput = sinks.reduce((s,n) => s + (out[n.id]||0), 0);
+  const leadTime = sinks.length ? Math.max.apply(null, sinks.map(n => lead[n.id]||0)) : 0;
+  let idealLead = 0;
+  if(sinks.length){
+    const L = {};
+    seq.forEach(id => { const n=byId[id]; if(!n) return;
+      const ups = S.edges.filter(e => e.to === id);
+      L[id] = (ups.length ? Math.max.apply(null, ups.map(e => L[e.from]||0)) : 0) + n.procTime; });
+    idealLead = Math.max.apply(null, sinks.map(n => L[n.id]||0));
+  }
+  let bn = null;
+  S.nodes.forEach(n => { if(!bn || util[n.id] > util[bn.id]) bn = n; });
+  if(bn && !(util[bn.id] > 0)) bn = null;
+  const wip = S.nodes.reduce((s,n) => s + (backlog[n.id]||0), 0);
+  const lostQuality = S.nodes.reduce((s,n) => s + (dropped[n.id]||0), 0);
+  const totalCost = S.nodes.reduce((s,n) => s + (cost[n.id]||0), 0);
+  return { inflow,out,cap,util,backlog,lead,flowOn,dropped,cost,throughput,leadTime,idealLead,bn,wip,
+           looped,sinks,lostQuality,totalCost, unstable:S.nodes.some(n=>(backlog[n.id]||0)>0.001) };
+}
+
+/* ============================== geometry ============================== */
+const NW = 196;
+const nodeH = id => (els[id] ? els[id].root.offsetHeight : 70);
+const portOut = n => ({ x:n.x + NW, y:n.y + nodeH(n.id)/2 });
+const portIn  = n => ({ x:n.x,      y:n.y + nodeH(n.id)/2 });
+function pathFor(a,b){
+  const p = portOut(a), q = portIn(b), dx = Math.max(46, Math.abs(q.x-p.x)*0.45);
+  return 'M '+p.x+' '+p.y+' C '+(p.x+dx)+' '+p.y+', '+(q.x-dx)+' '+q.y+', '+q.x+' '+q.y;
+}
+
+/* ============================== rendering ============================== */
+function buildNode(n){
+  const el = document.createElement('div');
+  el.className = 'node'; el.dataset.id = n.id;
+  el.innerHTML =
+    '<div class="queue"></div>'+
+    '<div class="tank"><div class="water"><div class="wave"></div><div class="wave b"></div></div></div>'+
+    '<div class="body"><div class="nm"></div><div class="stats">'+
+      '<div class="st"><em>flow</em><b class="v-flow"></b></div>'+
+      '<div class="st"><em>capacity</em><b class="v-cap"></b></div>'+
+      '<div class="st load"><em>load</em><b class="v-load"></b></div>'+
+    '</div></div>'+
+    '<div class="port in"></div><div class="port out"></div>';
+  board.appendChild(el);
+  els[n.id] = { root:el, water:el.querySelector('.water'), name:el.querySelector('.nm'),
+    flow:el.querySelector('.v-flow'), cap:el.querySelector('.v-cap'), load:el.querySelector('.v-load'),
+    queue:el.querySelector('.queue') };
+  el.querySelector('.body').addEventListener('pointerdown', ev => startDrag(ev, n));
+  el.querySelector('.port.out').addEventListener('pointerdown', ev => startLink(ev, n));
+  el.addEventListener('pointerdown', () => select(n.id));
+  return els[n.id];
+}
+function buildWire(e){
+  const mk = c => { const p = document.createElementNS('http://www.w3.org/2000/svg','path'); p.setAttribute('class',c); wires.appendChild(p); return p; };
+  const bed = mk('pipe-bed'), pipe = mk('pipe'), hit = mk('pipe-hit');
+  hit.addEventListener('pointerdown', ev => { ev.stopPropagation(); selectEdge(e.id); });
+  wireEls[e.id] = { bed, pipe, hit, drops:[] };
+  return wireEls[e.id];
+}
+function wipeDOM(){
+  Object.keys(els).forEach(k => { els[k].root.remove(); delete els[k]; });
+  Object.keys(wireEls).forEach(k => { const w = wireEls[k]; w.bed.remove(); w.pipe.remove(); w.hit.remove(); w.drops.forEach(d=>d.el.remove()); delete wireEls[k]; });
+}
+function syncDOM(){
+  Object.keys(els).forEach(id => { if(!S.nodes.find(n=>n.id===id)){ els[id].root.remove(); delete els[id]; } });
+  Object.keys(wireEls).forEach(id => { if(!S.edges.find(e=>e.id===id)){ const w=wireEls[id]; w.bed.remove(); w.pipe.remove(); w.hit.remove(); w.drops.forEach(d=>d.el.remove()); delete wireEls[id]; } });
+  S.nodes.forEach(n => { if(!els[n.id]) buildNode(n); });
+  S.edges.forEach(e => { if(!wireEls[e.id]) buildWire(e); });
+  hint.style.display = S.nodes.length ? 'none' : 'block';
+}
+
+function paint(){
+  syncDOM();
+  const sim = simulate({ relief:S.relief, target:S.target });
+  const maxFlow = Math.max.apply(null, [1, sim.throughput].concat(Object.keys(sim.flowOn).map(k=>sim.flowOn[k])));
+
+  S.nodes.forEach(n => {
+    const e = els[n.id], u = sim.util[n.id] || 0, c = sim.cap[n.id];
+    e.root.style.left = n.x+'px'; e.root.style.top = n.y+'px';
+    e.root.classList.toggle('sel', S.sel === n.id);
+    e.root.classList.toggle('bn', n.isBn);
+    e.root.classList.toggle('choke', u >= 0.999);
+    e.root.classList.toggle('starved', (sim.inflow[n.id]||0) <= 0.001);
+    e.name.textContent = n.name;
+    e.flow.textContent = fmt(sim.out[n.id]||0);
+    e.cap.textContent  = fmt(c);
+    e.load.textContent = isFinite(u) ? Math.round(u*100)+'%' : '∞';
+    e.load.style.color = u >= 0.999 ? 'var(--critical)' : u >= 0.85 ? 'var(--throttle)' : 'var(--ink-2)';
+    e.water.style.height = clamp((isFinite(u)?u:1)*100, 0, 100)+'%';
+
+    const isMain = sim.bn && sim.bn.id === n.id && u >= 0.85;
+    setTag(e.root, 'tag-main', isMain ? 'Constraint' : (n.isBn ? 'Throttled '+n.severity+'%' : null), isMain);
+    setTag(e.root, 'tag-leak', n.pass < 100 ? (100-n.pass)+'% drop-off' : null, false, true);
+
+    const b = sim.backlog[n.id] || 0;
+    const bars = b > 0 ? clamp(Math.round(b/Math.max(1,maxFlow)*9), 1, 9) : 0;
+    if(e.queue.childElementCount !== bars){
+      e.queue.innerHTML = '';
+      for(let i=0;i<bars;i++){ const q=document.createElement('i'); q.style.height=(7+i*2)+'px'; e.queue.appendChild(q); }
+    }
+  });
+
+  S.edges.forEach(e => {
+    const a = S.nodes.find(n=>n.id===e.from), b = S.nodes.find(n=>n.id===e.to), w = wireEls[e.id];
+    if(!a || !b || !w) return;
+    const d = pathFor(a,b), f = sim.flowOn[e.id] || 0;
+    const width = f > 0 ? clamp(3 + (f/maxFlow)*11, 3, 14) : 3;
+    w.bed.setAttribute('d',d); w.pipe.setAttribute('d',d); w.hit.setAttribute('d',d);
+    w.bed.style.strokeWidth = (width+6)+'px';
+    w.pipe.style.strokeWidth = width+'px';
+    w.pipe.style.opacity = f > 0 ? 1 : .25;
+    w.pipe.classList.toggle('sel', S.selEdge === e.id);
+    w.pipe.setAttribute('stroke', (sim.backlog[e.from]||0) > 0 ? 'url(#chokegrad)' : 'url(#flowgrad)');
+    w.len = w.pipe.getTotalLength();
+    w.speed = f > 0 ? 0.10 + 0.42*(f/maxFlow) : 0;
+    const want = f > 0 ? clamp(Math.round((f/maxFlow)*6)+1, 1, 7) : 0;
+    while(w.drops.length > want) w.drops.pop().el.remove();
+    while(w.drops.length < want){
+      const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('class','drop'); wires.appendChild(c);
+      w.drops.push({ el:c, phase:Math.random() });
+    }
+    w.drops.forEach(dp => dp.el.setAttribute('r', clamp(1.9 + width*0.16, 2, 4.2)));
+  });
+
+  renderRail(sim);
+}
+function setTag(root, key, text, crit, leak){
+  let t = root.querySelector('[data-k="'+key+'"]');
+  if(!text){ if(t) t.remove(); return; }
+  if(!t){ t = document.createElement('div'); t.dataset.k = key; t.className = 'tag'+(leak?' leak':''); root.appendChild(t); }
+  t.textContent = text; t.classList.toggle('crit', !!crit);
+}
+
+/* ============================== animation ============================== */
+let last = performance.now();
+function tick(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  S.edges.forEach(e => {
+    const w = wireEls[e.id]; if(!w || !w.len || !w.speed) return;
+    w.drops.forEach(dp => {
+      dp.phase = (dp.phase + w.speed*dt/2) % 1;
+      const p = w.pipe.getPointAtLength(dp.phase*w.len);
+      dp.el.setAttribute('cx', p.x); dp.el.setAttribute('cy', p.y);
+    });
+  });
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ============================== rail ============================== */
+function timeLabel(m){
+  if(!isFinite(m)) return '∞';
+  if(m < 90) return fmt(m)+' min';
+  if(m < 60*36) return fmt(m/60)+' hr';
+  return fmt(m/1440)+' days';
+}
+const kv = (k,v) => '<div class="kv"><span>'+k+'</span><b>'+v+'</b></div>';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderRail(sim){
+  document.getElementById('thruUnit').textContent = S.unitName+' / '+S.unit;
+  document.getElementById('thruVal').textContent = fmt(sim.throughput);
+  const val = sim.throughput * S.value, margin = val - sim.totalCost;
+  document.getElementById('valVal').textContent = money(val);
+  document.getElementById('valLbl').textContent = 'value out per '+S.unit+(sim.totalCost>0 ? ' · '+money(margin)+' after cost' : '');
+  const delay = sim.leadTime - sim.idealLead;
+  document.getElementById('thruLine').innerHTML = !S.nodes.length
+    ? 'Add steps to see where the flow chokes.'
+    : 'Lead time <b>'+timeLabel(sim.leadTime)+'</b> against a clean-run <b>'+timeLabel(sim.idealLead)+'</b> — waiting in queues adds <b class="'+(delay>0?'danger':'')+'">'+timeLabel(delay)+'</b>. '+
+      (sim.unstable ? 'Queues grow by <b>'+fmt(sim.wip)+'</b> '+S.unitName+' every '+S.unit+', so that wait keeps climbing.' : 'Nothing is backing up.')+
+      (sim.looped ? ' <span class="pill bad">loop detected</span>' : '');
+  renderLeak(sim); renderBn(sim); renderWhatIf(sim); renderInspector(sim); renderTable(sim);
+}
+
+function renderLeak(sim){
+  const box = document.getElementById('leakBox');
+  if(!S.nodes.length){ box.innerHTML = '<p class="empty">Nothing to measure yet.</p>'; return; }
+  const arriving = S.nodes.filter(n => !S.edges.some(e=>e.to===n.id))
+                          .reduce((s,n) => s + (n.arrival===null||n.arrival===undefined ? S.demand : n.arrival), 0);
+  const served = sim.throughput;
+  const qualityCeiling = simulate({ ignoreCaps:true }).throughput;
+  const lostCapacity = Math.max(0, qualityCeiling - served);
+  const lostQuality  = Math.max(0, arriving - qualityCeiling);
+  const p = v => arriving > 0 ? clamp(v/arriving*100, 0, 100) : 0;
+  box.innerHTML =
+    '<div class="stack"><i class="s" style="width:'+p(served)+'%"></i><i class="c" style="width:'+p(lostCapacity)+'%"></i><i class="q" style="width:'+p(lostQuality)+'%"></i></div>'+
+    '<div class="legend"><span><i style="background:var(--water-2)"></i>completed</span><span><i style="background:var(--critical)"></i>stuck behind capacity</span><span><i style="background:var(--leak)"></i>dropped out</span></div>'+
+    '<div style="margin-top:10px">'+
+      kv('Arriving', fmt(arriving)+' '+S.unitName+' / '+S.unit)+
+      kv('Completed', '<b>'+fmt(served)+'</b> ('+Math.round(p(served))+'%) · '+money(served*S.value))+
+      kv('Held up by capacity', (lostCapacity>0.01 ? '<b class="danger">'+fmt(lostCapacity)+'</b> · '+money(lostCapacity*S.value)+' unearned' : 'none'))+
+      kv('Lost to drop-off / rework', (lostQuality>0.01 ? '<b>'+fmt(lostQuality)+'</b> · '+money(lostQuality*S.value)+' unearned' : 'none'))+
+      (sim.totalCost>0 ? kv('Cost to run the chain', money(sim.totalCost)+' / '+S.unit) : '')+
+    '</div>'+
+    '<div class="subline">Capacity losses respond to relieving the constraint. Drop-off losses do not — those need a fix to the step\u2019s quality, not its throughput.</div>';
+}
+
+function renderBn(sim){
+  const box = document.getElementById('bnBox');
+  if(!sim.bn){ box.innerHTML = '<p class="empty">No active constraint yet.</p>'; return; }
+  const n = sim.bn, u = sim.util[n.id]||0, b = sim.backlog[n.id]||0;
+  const st = u >= 0.999 ? ['bad','saturated — this is the ceiling'] : u >= 0.85 ? ['warn','running hot'] : ['good','comfortable, demand is the limit'];
+  box.innerHTML =
+    '<div style="font-family:\'Bricolage Grotesque\',sans-serif;font-weight:700;font-size:21px;letter-spacing:-.02em">'+esc(n.name)+'</div>'+
+    '<div style="margin-top:8px"><span class="pill '+st[0]+'">'+(isFinite(u)?Math.round(u*100):'∞')+'% loaded · '+st[1]+'</span></div>'+
+    '<div style="margin-top:12px">'+
+      kv('Rated capacity', fmt(n.capacity)+' / '+S.unit)+
+      kv('After '+(n.isBn ? n.severity+'% throttle' : 'no throttle'), fmt(sim.cap[n.id])+' / '+S.unit)+
+      kv('Arriving here', fmt(sim.inflow[n.id])+' / '+S.unit)+
+      kv('Piling up', (b>0 ? '<b class="danger">+'+fmt(b)+' / '+S.unit+'</b>' : 'nothing'))+
+      kv('Queue wait added', timeLabel(waitAt(u, n, b, sim.cap[n.id]))+(b>0?' and rising':''))+
+      (b>0 ? kv('Value stalled here', money(b*S.value)+' / '+S.unit) : '')+
+    '</div>'+
+    '<div class="subline">Everything upstream can only ship what this step lets through. Capacity added anywhere else buys nothing until this one moves.</div>';
+}
+
+function renderWhatIf(sim){
+  const box = document.getElementById('whatif');
+  const cands = S.nodes.filter(n => n.isBn);
+  if(!cands.length){ box.innerHTML = '<p class="empty">Mark a step as a bottleneck to run a relief scenario.</p>'; S.target = null; return; }
+  if(!S.target || !cands.find(n=>n.id===S.target)) S.target = (sim.bn && sim.bn.isBn ? sim.bn.id : cands[0].id);
+  const t = S.nodes.find(n => n.id === S.target);
+  S.relief = clamp(S.relief, 0, t.severity);
+
+  const base = simulate({ target:S.target, relief:0 });
+  const now  = simulate({ target:S.target, relief:S.relief });
+  const dCap = effCap(t, S.relief) - effCap(t, 0);
+  const dOut = now.throughput - base.throughput;
+  const transfer = dCap > 0 ? dOut/dCap*100 : 0;
+  const dValue = dOut * S.value - (now.totalCost - base.totalCost);
+  const net = dValue - S.reliefCost;
+
+  const full = simulate({ target:S.target, relief:t.severity }).throughput;
+  let plateau = t.severity;
+  for(let r=0; r<=t.severity; r++){ if(simulate({target:S.target, relief:r}).throughput >= full-0.01){ plateau = r; break; } }
+  const after = simulate({ target:S.target, relief:plateau });
+  const gain = full - base.throughput;
+
+  box.innerHTML =
+    '<div class="row"><div class="f"><label class="lbl" for="tsel">Relieve which step</label>'+
+      '<select class="inp" id="tsel">'+cands.map(n=>'<option value="'+n.id+'"'+(n.id===S.target?' selected':'')+'>'+esc(n.name)+'</option>').join('')+'</select></div></div>'+
+    '<div class="slab"><div class="top"><label class="lbl">Constraint relieved by</label><b>'+S.relief+' pts</b></div>'+
+      '<input type="range" class="cool" id="rslide" min="0" max="'+Math.max(1,t.severity)+'" value="'+S.relief+'"></div>'+
+    '<div class="legend">severity '+t.severity+'% → '+clamp(t.severity-S.relief,0,100)+'% · capacity '+fmt(effCap(t,0))+' → '+fmt(effCap(t,S.relief))+' per '+S.unit+'</div>'+
+    '<div style="margin-top:12px">'+
+      kv('Capacity unlocked here', '+'+fmt(dCap)+' / '+S.unit)+
+      kv('Out the far end', fmt(base.throughput)+' → <b style="color:var(--ok)">'+fmt(now.throughput)+'</b>')+
+      kv('Reaches the customer', '<b>'+(dCap>0 ? Math.round(transfer)+'%' : '—')+'</b> of what you unlocked')+
+      kv('Lead time', timeLabel(base.leadTime)+' → '+timeLabel(now.leadTime))+
+      kv('Value gained', '<b style="color:var(--ok)">'+money(dValue)+'</b> / '+S.unit)+
+    '</div>'+
+    '<div class="row" style="margin-top:10px;align-items:flex-end">'+
+      '<div class="f"><label class="lbl" for="rcost">Cost of that relief / '+S.unit+'</label><input class="inp" id="rcost" type="number" min="0" step="1" value="'+S.reliefCost+'"></div>'+
+      '<div class="f"><label class="lbl">Net per '+S.unit+'</label><div style="font-family:\'Chivo Mono\',monospace;font-size:15px;font-weight:700;padding:6px 0;color:'+(net>=0?'var(--ok)':'var(--critical)')+'">'+money(net)+'</div></div>'+
+    '</div>'+
+    curve(t, base)+
+    '<div class="subline">'+
+      (gain < 0.01
+        ? 'Relieving this step moves nothing. Something else is already holding the chain back — fix that first.'
+        : 'Output climbs to <b>'+fmt(full)+'</b> at <b>'+plateau+' pts</b> of relief and flattens there. '+
+          (full >= S.demand-0.01
+            ? 'That is everything the chain can convert, so anything beyond it is idle capacity.'
+            : (after.bn && after.bn.id !== t.id
+                ? 'Past that point <b>'+esc(after.bn.name)+'</b> becomes the binding constraint and owns the ceiling.'
+                : 'Past that point this step is no longer the limit.')))+
+    '</div>';
+
+  document.getElementById('tsel').onchange = ev => { S.target = ev.target.value; S.relief = 0; paint(); };
+  document.getElementById('rslide').oninput = ev => { S.relief = +ev.target.value; paint(); };
+  document.getElementById('rcost').oninput = ev => { S.reliefCost = Math.max(0, +ev.target.value||0); paint(); };
+}
+
+function curve(t, base){
+  const W=320, H=104, pad=20, pts=[];
+  let max = base.throughput || 1;
+  const step = Math.max(1, Math.round(t.severity/24));
+  for(let r=0; r<=t.severity; r+=step){ const v = simulate({target:t.id, relief:r}).throughput; pts.push([r,v]); max = Math.max(max,v); }
+  if(pts.length < 2) return '';
+  const lastR = pts[pts.length-1][0] || 1;
+  const X = r => pad + (r/lastR)*(W-pad-10);
+  const Y = v => H-pad - (v/(max*1.06))*(H-pad-12);
+  const line = pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  const area = line+' L '+X(lastR).toFixed(1)+' '+(H-pad)+' L '+X(0).toFixed(1)+' '+(H-pad)+' Z';
+  const cx = X(clamp(S.relief,0,lastR)), cy = Y(simulate({target:t.id, relief:S.relief}).throughput);
+  const dem = Y(S.demand);
+  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Output against constraint relief">'+
+    '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22B8CF" stop-opacity=".38"/><stop offset="100%" stop-color="#22B8CF" stop-opacity="0"/></linearGradient></defs>'+
+    (dem > 10 && dem < H-pad ? '<line x1="'+pad+'" y1="'+dem.toFixed(1)+'" x2="'+(W-10)+'" y2="'+dem.toFixed(1)+'" stroke="#77909F" stroke-dasharray="3 4" stroke-width="1"/><text x="'+(W-12)+'" y="'+(dem-4).toFixed(1)+'" text-anchor="end" font-family="Chivo Mono" font-size="8" fill="#77909F">arriving</text>' : '')+
+    '<line x1="'+pad+'" y1="'+(H-pad)+'" x2="'+(W-10)+'" y2="'+(H-pad)+'" stroke="rgba(11,42,59,.15)"/>'+
+    '<path d="'+area+'" fill="url(#ag)"/><path d="'+line+'" fill="none" stroke="#1E7FC2" stroke-width="2.2" stroke-linejoin="round"/>'+
+    '<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4.5" fill="#fff" stroke="#1E7FC2" stroke-width="2.4"/>'+
+    '<text x="'+pad+'" y="'+(H-6)+'" font-family="Chivo Mono" font-size="8" fill="#77909F">no relief</text>'+
+    '<text x="'+(W-10)+'" y="'+(H-6)+'" text-anchor="end" font-family="Chivo Mono" font-size="8" fill="#77909F">'+lastR+' pts</text>'+
+  '</svg>';
+}
+
+function renderInspector(sim){
+  const box = document.getElementById('inspector');
+  const n = S.nodes.find(x => x.id === S.sel);
+  if(!n){ box.innerHTML = '<p class="empty">Select a step on the canvas to edit its capacity, quality, cost and constraint severity.</p>'; return; }
+  const isSource = !S.edges.some(e => e.to === n.id);
+  box.innerHTML =
+    '<div class="row"><div class="f"><label class="lbl" for="i_name">Step name</label><input class="inp" id="i_name" value="'+esc(n.name)+'"></div></div>'+
+    '<div class="row">'+
+      '<div class="f"><label class="lbl" for="i_cap">Capacity / '+S.unit+'</label><input class="inp" id="i_cap" type="number" min="0" step="1" value="'+n.capacity+'"></div>'+
+      '<div class="f"><label class="lbl" for="i_time">Time taken (min)</label><input class="inp" id="i_time" type="number" min="0" step="1" value="'+n.procTime+'"></div>'+
+    '</div>'+
+    '<div class="row">'+
+      '<div class="f"><label class="lbl" for="i_pass">Pass rate %</label><input class="inp" id="i_pass" type="number" min="0" max="100" step="1" value="'+n.pass+'"></div>'+
+      '<div class="f"><label class="lbl" for="i_cost">Cost per unit ('+S.cur+')</label><input class="inp" id="i_cost" type="number" min="0" step="1" value="'+n.cost+'"></div>'+
+    '</div>'+
+    (isSource ? '<div class="row"><div class="f"><label class="lbl" for="i_arr">Entering here / '+S.unit+'</label><input class="inp" id="i_arr" type="number" min="0" step="1" placeholder="uses '+fmt(S.demand)+'" value="'+(n.arrival===null?'':n.arrival)+'"></div></div>' : '')+
+    '<label class="sw" for="i_bn"><input type="checkbox" id="i_bn"'+(n.isBn?' checked':'')+'><div>This step is a bottleneck<small>Throttles its own rated capacity</small></div></label>'+
+    (n.isBn ? '<div class="slab"><div class="top"><label class="lbl">How constraining</label><b>'+n.severity+'%</b></div>'+
+        '<input type="range" id="i_sev" min="0" max="95" value="'+n.severity+'">'+
+        '<div class="legend">'+fmt(n.capacity)+' rated → <b>'+fmt(effCap(n,0))+'</b> actually flows per '+S.unit+'</div></div>' : '')+
+    '<div style="margin-top:10px">'+
+      kv('Arriving', fmt(sim.inflow[n.id]||0)+' / '+S.unit)+
+      kv('Leaving', fmt(sim.out[n.id]||0)+' / '+S.unit)+
+      kv('Utilisation', (isFinite(sim.util[n.id]) ? Math.round(sim.util[n.id]*100)+'%' : '∞'))+
+      (n.pass < 100 ? kv('Dropped here', fmt(sim.dropped[n.id]||0)+' / '+S.unit+' · '+money((sim.dropped[n.id]||0)*S.value)) : '')+
+      kv('Backing up', (sim.backlog[n.id]>0 ? '<b class="danger">+'+fmt(sim.backlog[n.id])+' / '+S.unit+'</b>' : 'nothing'))+
+      (n.cost > 0 ? kv('Cost run here', money(sim.cost[n.id]||0)+' / '+S.unit) : '')+
+      kv('Time to reach here', timeLabel(sim.lead[n.id]||0))+
+    '</div>'+
+    '<div class="foot"><button class="btn" id="i_dup">Duplicate</button><button class="btn del" id="i_del">Delete step</button></div>';
+
+  const on = (id,ev,fn) => { const el = document.getElementById(id); if(el) el.addEventListener(ev, fn); };
+  on('i_name','input', e => { n.name = e.target.value; els[n.id].name.textContent = n.name; });
+  on('i_cap','input',  e => { n.capacity = Math.max(0, +e.target.value||0); paint(); });
+  on('i_time','input', e => { n.procTime = Math.max(0, +e.target.value||0); paint(); });
+  on('i_pass','input', e => { n.pass = clamp(+e.target.value||0, 0, 100); paint(); });
+  on('i_cost','input', e => { n.cost = Math.max(0, +e.target.value||0); paint(); });
+  on('i_arr','input',  e => { n.arrival = e.target.value === '' ? null : Math.max(0, +e.target.value||0); paint(); });
+  on('i_bn','change',  e => { n.isBn = e.target.checked; if(n.isBn && !S.target) S.target = n.id; paint(); });
+  on('i_sev','input',  e => { n.severity = +e.target.value; paint(); });
+  on('i_del','click',  () => removeNode(n.id));
+  on('i_dup','click',  () => { const c = newNode(n.x+40, n.y+90, {name:n.name+' (copy)', capacity:n.capacity, procTime:n.procTime, isBn:n.isBn, severity:n.severity, pass:n.pass, cost:n.cost}); S.nodes.push(c); select(c.id); });
+}
+
+function renderTable(sim){
+  const box = document.getElementById('tableBox');
+  if(!S.nodes.length){ box.innerHTML = '<p class="empty">Nothing to measure yet.</p>'; return; }
+  const rows = S.nodes.map(n => {
+    const u = sim.util[n.id]||0, cls = u >= 0.999 ? 'hot' : u >= 0.85 ? 'warm' : '';
+    return '<tr class="'+cls+'"><td class="n" title="'+esc(n.name)+'">'+esc(n.name)+'</td>'+
+      '<td class="r">'+fmt(sim.cap[n.id])+'</td><td class="r">'+fmt(sim.out[n.id]||0)+'</td>'+
+      '<td class="r">'+(isFinite(u)?Math.round(u*100)+'%':'∞')+'</td>'+
+      '<td class="r">'+(n.pass<100?n.pass+'%':'—')+'</td>'+
+      '<td class="r">'+(sim.backlog[n.id]>0?'+'+fmt(sim.backlog[n.id]):'—')+'</td></tr>';
+  }).join('');
+  box.innerHTML = '<table class="grid"><thead><tr><th>Step</th><th class="r">Cap</th><th class="r">Flow</th><th class="r">Load</th><th class="r">Pass</th><th class="r">Queue</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+
+/* ============================== interaction ============================== */
+function select(id){ S.sel = id; S.selEdge = null; paint(); }
+function selectEdge(id){ S.selEdge = id; S.sel = null; paint(); }
+function removeNode(id){
+  S.nodes = S.nodes.filter(n => n.id !== id);
+  S.edges = S.edges.filter(e => e.from !== id && e.to !== id);
+  if(S.sel === id) S.sel = null;
+  if(S.target === id){ S.target = null; S.relief = 0; }
+  paint();
+}
+function startDrag(ev, n){
+  if(ev.button !== 0) return;
+  ev.stopPropagation();
+  const el = els[n.id].root, r0 = el.getBoundingClientRect();
+  const dx = ev.clientX - r0.left, dy = ev.clientY - r0.top;
+  el.classList.add('dragging');
+  const move = e2 => {
+    const r = board.getBoundingClientRect();
+    n.x = Math.max(4, e2.clientX - r.left - dx);
+    n.y = Math.max(40, e2.clientY - r.top - dy);
+    el.style.left = n.x+'px'; el.style.top = n.y+'px';
+    S.edges.forEach(e => {
+      if(e.from !== n.id && e.to !== n.id) return;
+      const a = S.nodes.find(x=>x.id===e.from), b = S.nodes.find(x=>x.id===e.to), w = wireEls[e.id];
+      if(a && b && w){ const d = pathFor(a,b); w.bed.setAttribute('d',d); w.pipe.setAttribute('d',d); w.hit.setAttribute('d',d); w.len = w.pipe.getTotalLength(); }
+    });
+  };
+  const up = () => { el.classList.remove('dragging'); document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up); };
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+}
+function startLink(ev, n){
+  ev.stopPropagation(); ev.preventDefault();
+  const temp = document.createElementNS('http://www.w3.org/2000/svg','path');
+  temp.setAttribute('class','temp'); wires.appendChild(temp);
+  const p = portOut(n);
+  const move = e2 => {
+    const r = board.getBoundingClientRect();
+    const x = e2.clientX-r.left, y = e2.clientY-r.top, dx = Math.max(40, Math.abs(x-p.x)*.45);
+    temp.setAttribute('d','M '+p.x+' '+p.y+' C '+(p.x+dx)+' '+p.y+', '+(x-dx)+' '+y+', '+x+' '+y);
+  };
+  const up = e2 => {
+    document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up);
+    temp.remove();
+    const hitEl = document.elementFromPoint(e2.clientX, e2.clientY);
+    const target = hitEl && hitEl.closest ? hitEl.closest('.node') : null;
+    if(target && target.dataset.id !== n.id){
+      const to = target.dataset.id;
+      if(!S.edges.some(e => e.from === n.id && e.to === to)) S.edges.push({ id:uid('e'), from:n.id, to:to, share:1 });
+      paint();
+    }
+  };
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+}
+board.addEventListener('pointerdown', ev => { if(ev.target === board || ev.target === wires || ev.target === hint){ S.sel = null; S.selEdge = null; paint(); } });
+board.addEventListener('dblclick', ev => {
+  if(ev.target !== board && ev.target !== wires && ev.target !== hint) return;
+  const r = board.getBoundingClientRect();
+  const n = newNode(ev.clientX-r.left-NW/2, ev.clientY-r.top-34, { name:'Step '+(S.nodes.length+1) });
+  S.nodes.push(n); select(n.id);
+});
+document.addEventListener('keydown', ev => {
+  if(ev.key !== 'Delete' && ev.key !== 'Backspace') return;
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  if(S.sel) removeNode(S.sel);
+  else if(S.selEdge){ S.edges = S.edges.filter(e => e.id !== S.selEdge); S.selEdge = null; paint(); }
+});
+
+/* ============================== toolbar ============================== */
+document.getElementById('addStep').onclick = () => {
+  const n = newNode(60 + (S.nodes.length%5)*230 + stage.scrollLeft, 100 + Math.floor(S.nodes.length/5)*170, { name:'Step '+(S.nodes.length+1) });
+  S.nodes.push(n); select(n.id);
+};
+document.getElementById('demand').oninput   = e => { S.demand = Math.max(0, +e.target.value||0); paint(); };
+document.getElementById('unit').onchange    = e => { S.unit = e.target.value; paint(); };
+document.getElementById('unitName').oninput = e => { S.unitName = e.target.value.trim() || 'units'; paint(); };
+document.getElementById('value').oninput    = e => { S.value = Math.max(0, +e.target.value||0); paint(); };
+document.getElementById('cur').onchange     = e => { S.cur = e.target.value; paint(); };
+document.getElementById('clearBtn').onclick = () => { S.nodes=[]; S.edges=[]; S.sel=null; S.target=null; S.relief=0; paint(); };
+/* ---------- master data format: read & write ---------- */
+const CSV_COLS = ['id','step_name','capacity','time_taken_min','pass_rate_pct','cost_per_unit','is_bottleneck','severity_pct','feeds_into','entering','x','y'];
+function qcsv(v){ v = String(v==null?'':v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+function splitCSV(line){
+  const out=[]; let cur='', inQ=false;
+  for(let i=0;i<line.length;i++){
+    const c = line[i];
+    if(inQ){
+      if(c === '"'){ if(line[i+1] === '"'){ cur+='"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if(c === '"') inQ = true;
+    else if(c === ',' || c === ';' || c === '\t'){ out.push(cur); cur=''; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out.map(s => s.trim());
+}
+function toCSV(){
+  const idOf = {}; S.nodes.forEach((n,i) => idOf[n.id] = 'S'+(i+1));
+  const lines = [
+    '# Flow & Constraint Simulator — master data format',
+    '# Lines starting with # are settings. Everything below the header row is one step per row.',
+    '#unit_name='+S.unitName, '#period='+S.unit, '#arriving='+S.demand,
+    '#currency='+S.cur, '#value_per_unit='+S.value,
+    CSV_COLS.join(',')
+  ];
+  S.nodes.forEach(n => {
+    const feeds = S.edges.filter(e => e.from === n.id)
+      .map(e => idOf[e.to] + ((e.share && e.share !== 1) ? ':'+e.share : '')).join('|');
+    lines.push([idOf[n.id], qcsv(n.name), n.capacity, n.procTime, n.pass, n.cost,
+      n.isBn?'yes':'no', n.isBn?n.severity:0, feeds,
+      (n.arrival===null||n.arrival===undefined?'':n.arrival), Math.round(n.x), Math.round(n.y)].join(','));
+  });
+  return lines.join('\n');
+}
+function download(name, text, mime){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type:(mime||'text/csv')+';charset=utf-8'}));
+  a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function autoLayout(nodes, edges){
+  const depth = {}, ins = {};
+  nodes.forEach(n => { depth[n.id]=0; ins[n.id]=0; });
+  edges.forEach(e => { if(ins[e.to]!==undefined) ins[e.to]++; });
+  for(let pass=0; pass<nodes.length+2; pass++)
+    edges.forEach(e => { if(depth[e.to] !== undefined && depth[e.from] !== undefined)
+      depth[e.to] = Math.max(depth[e.to], depth[e.from]+1); });
+  const slot = {};
+  nodes.forEach(n => {
+    const d = depth[n.id]||0; slot[d] = (slot[d]||0);
+    n.x = 70 + d*236; n.y = 120 + slot[d]*160; slot[d]++;
+  });
+}
+function loadCSV(text){
+  const set = {}, rows = [];
+  String(text).replace(/^\uFEFF/,'').split(/\r?\n/).forEach(raw => {
+    const t = raw.trim();
+    if(!t || /^```/.test(t) || /^(csv|plaintext)$/i.test(t)) return;
+    if(t[0] === '#'){ const i = t.indexOf('='); if(i>0) set[t.slice(1,i).trim().toLowerCase()] = t.slice(i+1).split('<-')[0].trim(); return; }
+    if(t[0] === '|'){
+      const cells = t.replace(/^\|/,'').replace(/\|\s*$/,'').split('|').map(s => s.trim());
+      if(cells.every(c => c === '' || /^:?-{2,}:?$/.test(c))) return;
+      rows.push(cells); return;
+    }
+    rows.push(splitCSV(raw));
+  });
+  if(rows.length < 2) throw new Error('This file has no step rows. It needs a header row plus one row per step.');
+  const head = rows.shift().map(h => h.trim().toLowerCase().replace(/[\s\-.]+/g,'_').replace(/[()%₹$€£]/g,''));
+  const col = list => { for(let i=0;i<list.length;i++){ const j = head.indexOf(list[i]); if(j>=0) return j; } return -1; };
+  const cName = col(['step_name','step','name','process','activity','stage']);
+  if(cName < 0) throw new Error('No step name column found. Add a column headed "step_name". Columns read: '+head.join(', '));
+  const cId   = col(['id','step_id','code']);
+  const cCap  = col(['capacity','capacity_per_period','throughput','max_capacity']);
+  const cTime = col(['time_taken_min','time_min','time','minutes','cycle_time']);
+  const cPass = col(['pass_rate_pct','pass_rate','pass','yield','yield_pct','success_rate']);
+  const cCost = col(['cost_per_unit','cost','unit_cost']);
+  const cBn   = col(['is_bottleneck','bottleneck','constraint']);
+  const cSev  = col(['severity_pct','severity','constraint_pct','how_constraining']);
+  const cFeed = col(['feeds_into','feeds','next','next_step','downstream','to']);
+  const cArr  = col(['entering','arriving','arrival','input']);
+  const cX = col(['x']), cY = col(['y']);
+  const num = (r,i,d) => { if(i<0) return d; const v = parseFloat(String(r[i]).replace(/[^0-9.\-]/g,'')); return isFinite(v) ? v : d; };
+  const yes = v => /^(y|yes|true|1|t)$/i.test(String(v||'').trim());
+
+  const nodes = [], key = {}, warn = [];
+  rows.forEach((r,i) => {
+    // a markdown table splits on "|", which is also the split-flow separator — stitch those cells back
+    const extra = r.length - head.length;
+    if(extra > 0 && cFeed >= 0) r.splice(cFeed, extra+1, r.slice(cFeed, cFeed+extra+1).join('|'));
+    if(!r[cName] || !r[cName].trim()) return;
+    const n = newNode(0, 0, {
+      name: r[cName].trim(),
+      capacity: num(r,cCap,100),
+      procTime: num(r,cTime,30),
+      pass: clamp(num(r,cPass,100), 0, 100),
+      cost: Math.max(0, num(r,cCost,0)),
+      isBn: cBn>=0 ? yes(r[cBn]) : num(r,cSev,0) > 0,
+      severity: clamp(num(r,cSev,0), 0, 95),
+      arrival: (cArr>=0 && String(r[cArr]).trim() !== '') ? Math.max(0, num(r,cArr,0)) : null
+    });
+    if(n.isBn && n.severity === 0) n.severity = 30;
+    if(cX>=0) n.x = num(r,cX,0);
+    if(cY>=0) n.y = num(r,cY,0);
+    const k = (cId>=0 && r[cId] ? r[cId] : n.name).trim().toLowerCase();
+    key[k] = n.id; key[n.name.trim().toLowerCase()] = n.id;
+    nodes.push(n); n._row = i+2; n._feeds = cFeed>=0 ? (r[cFeed]||'') : '';
+  });
+  if(!nodes.length) throw new Error('No usable step rows. Every step needs a name in the step_name column.');
+
+  const edges = [];
+  nodes.forEach((n,i) => {
+    const spec = String(n._feeds).trim();
+    if(!spec){
+      if(cFeed < 0 && i < nodes.length-1) edges.push({ id:uid('e'), from:n.id, to:nodes[i+1].id, share:1 });
+      return;
+    }
+    spec.split(/[|;]/).forEach(part => {
+      const bits = part.split(':');
+      const k = bits[0].trim().toLowerCase();
+      if(!k) return;
+      const to = key[k];
+      if(!to){ warn.push('Row '+n._row+': "'+bits[0].trim()+'" in feeds_into does not match any step.'); return; }
+      const share = bits[1] ? parseFloat(bits[1]) : 1;
+      edges.push({ id:uid('e'), from:n.id, to:to, share:(isFinite(share) && share>0) ? share : 1 });
+    });
+  });
+  nodes.forEach(n => { delete n._feeds; delete n._row; });
+  if(cX < 0 || cY < 0) autoLayout(nodes, edges);
+
+  S.nodes = nodes; S.edges = edges;
+  if(set.unit_name) S.unitName = set.unit_name;
+  if(set.period && PERIOD[set.period]) S.unit = set.period;
+  if(set.arriving !== undefined) S.demand = Math.max(0, parseFloat(String(set.arriving).replace(/[^0-9.]/g,'')) || 0);
+  if(set.currency) S.cur = set.currency;
+  if(set.value_per_unit !== undefined) S.value = Math.max(0, parseFloat(String(set.value_per_unit).replace(/[^0-9.]/g,'')) || 0);
+  return warn;
+}
+function syncTopbar(){
+  document.getElementById('demand').value = S.demand;
+  document.getElementById('unit').value = S.unit;
+  document.getElementById('unitName').value = S.unitName;
+  document.getElementById('cur').value = S.cur;
+  document.getElementById('value').value = S.value;
+}
+document.getElementById('exportBtn').onclick = () => download('value-chain.csv', toCSV());
+/* ---------- import sheet ---------- */
+const LLM_PROMPT = [
+'I want to model a process as a value chain so a bottleneck simulator can draw it and find the constraint.',
+'',
+'MY PROCESS:',
+'<< Describe it here. Whatever you know: the steps in order, roughly how much each one handles per day',
+'   or week, where work piles up, where things get rejected or drop out, what each step costs, and what',
+'   one finished unit is worth. Rough is fine — estimate the rest. >>',
+'',
+'Reply with the data below and NOTHING else. No explanation, no code fences, no commentary.',
+'Never leave a number blank — if I did not give it to you, put in your best plausible estimate.',
+'',
+'First these settings lines, keeping the # and the key, changing only the value:',
+'#unit_name=   what actually flows through: orders, patients, leads, tonnes, passenger journeys',
+'#period=      hour, day, week or month. Every rate below is per this period.',
+'#arriving=    how much work enters the chain each period',
+'#currency=    the currency symbol',
+'#value_per_unit=  what one completed unit is worth to the business',
+'',
+'Then this exact header row, then one row per step in order:',
+'id,step_name,capacity,time_taken_min,pass_rate_pct,cost_per_unit,is_bottleneck,severity_pct,feeds_into,entering,x,y',
+'',
+'id              S1, S2, S3 and so on',
+'step_name       what the step is called',
+'capacity        the most it can handle per period when nothing is going wrong',
+'time_taken_min  minutes one unit spends being worked on at that step',
+'pass_rate_pct   percent that survives the step. 100 = nothing lost, 60 = 40% drops out or is rejected',
+'cost_per_unit   cost to process one unit there',
+'is_bottleneck   yes or no',
+'severity_pct    0 to 95, how constraining it is. 40 means the step delivers only 60% of its capacity',
+'feeds_into      the id of the next step. Blank on the last step.',
+'                For a split, use a pipe and shares that add to 1:  S3:0.7|S4:0.3',
+'entering        leave blank',
+'x               leave blank',
+'y               leave blank',
+'',
+'Mark a step is_bottleneck=yes when it limits the whole chain — long queues, overtime, work waiting on it.',
+'Use pass_rate_pct, not severity, for losses that are about quality or drop-off rather than capacity.',
+'',
+'Here is the shape of a correct answer:',
+'#unit_name=applications',
+'#period=day',
+'#arriving=100',
+'#currency=₹',
+'#value_per_unit=4000',
+'id,step_name,capacity,time_taken_min,pass_rate_pct,cost_per_unit,is_bottleneck,severity_pct,feeds_into,entering,x,y',
+'S1,Application intake,140,25,96,120,no,0,S2,,,',
+'S2,Document verification,95,180,88,250,yes,20,S3,,,',
+'S3,Credit assessment,110,90,82,400,no,0,S4,,,',
+'S4,Legal and valuation,80,960,94,1800,yes,45,S5,,,',
+'S5,Disbursement,105,120,100,200,no,0,,,,'
+].join('\n');
+
+const sheet = document.getElementById('sheet');
+const pasteErr = document.getElementById('pasteErr');
+function openSheet(tab){
+  document.getElementById('promptBox').value = LLM_PROMPT;
+  document.getElementById('templateBox').value = TEMPLATE;
+  showTab(tab || 'template');
+  sheet.hidden = false;
+  if(tab === 'paste') document.getElementById('pasteBox').focus();
+  else if(tab === 'ask') document.getElementById('promptBox').focus();
+  else document.getElementById('templateBox').focus();
+}
+function showTab(t){
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), b => b.classList.toggle('on', b.dataset.t === t));
+  document.getElementById('pane-template').hidden = t !== 'template';
+  document.getElementById('pane-ask').hidden = t !== 'ask';
+  document.getElementById('pane-paste').hidden = t !== 'paste';
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tab'), b => b.onclick = () => showTab(b.dataset.t));
+document.getElementById('importBtn').onclick = () => openSheet('template');
+document.getElementById('copyTemplate').onclick = () => {
+  const box = document.getElementById('templateBox');
+  const note = document.getElementById('tmplCopyNote');
+  const done = () => { note.hidden = false; setTimeout(() => note.hidden = true, 2500); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(TEMPLATE).then(done, () => { box.select(); document.execCommand('copy'); done(); });
+  else { box.select(); document.execCommand('copy'); done(); }
+};
+document.getElementById('sheetClose').onclick = () => { sheet.hidden = true; pasteErr.hidden = true; };
+sheet.addEventListener('pointerdown', ev => { if(ev.target === sheet){ sheet.hidden = true; pasteErr.hidden = true; } });
+document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && !sheet.hidden){ sheet.hidden = true; pasteErr.hidden = true; } });
+document.getElementById('copyPrompt').onclick = () => {
+  const box = document.getElementById('promptBox');
+  const done = () => { const n = document.getElementById('copyNote'); n.hidden = false; setTimeout(()=>n.hidden = true, 2200); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LLM_PROMPT).then(done, () => { box.select(); document.execCommand('copy'); done(); });
+  else { box.select(); document.execCommand('copy'); done(); }
+};
+document.getElementById('tmplDl').onclick = () => download('value-chain-template.csv', TEMPLATE);
+document.getElementById('fileBtn').onclick = () => document.getElementById('importFile').click();
+
+function ingest(text, name){
+  pasteErr.hidden = true;
+  try{
+    let warn = [];
+    if(/\.json$/i.test(name||'') || String(text).trim()[0] === '{'){
+      const d = JSON.parse(text);
+      S.nodes = (d.nodes||[]).map(n => Object.assign({pass:100, cost:0}, n));
+      S.edges = d.edges||[];
+      S.demand = d.demand==null?100:d.demand; S.unit = d.unit||'day'; S.unitName = d.unitName||'units';
+      S.cur = d.cur||'₹'; S.value = d.value==null?0:d.value;
+    } else warn = loadCSV(text);
+    S.sel = null; S.target = null; S.relief = 0; S.reliefCost = 0;
+    syncTopbar(); wipeDOM(); paint();
+    sheet.hidden = true;
+    if(warn.length) setTimeout(() => alert('Built the chain, but '+warn.length+' link(s) were skipped:\n\n'+warn.slice(0,8).join('\n')), 60);
+    return true;
+  } catch(err){
+    showTab('paste');
+    pasteErr.textContent = err.message;
+    pasteErr.hidden = false;
+    return false;
+  }
+}
+document.getElementById('buildBtn').onclick = () => {
+  const txt = document.getElementById('pasteBox').value;
+  if(!txt.trim()){ pasteErr.textContent = 'Nothing pasted yet. Paste the table the LLM gave you, then press Build the flow.'; pasteErr.hidden = false; return; }
+  ingest(txt, 'pasted.csv');
+};
+document.getElementById('importFile').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => ingest(String(rd.result), f.name);
+  rd.readAsText(f); e.target.value = '';
+};
+
+const TEMPLATE = [
+'# Flow & Constraint Simulator — master data format',
+'# 1. Lines starting with # are settings: key=value. Edit the values, keep the keys.',
+'# 2. The header row below fixes the column order. Keep the header, replace the sample rows.',
+'# 3. One row per step in the chain. Leave a cell blank to accept the default.',
+'#unit_name=applications        <- what flows: orders, patients, leads, tonnes, passengers',
+'#period=day                    <- hour | day | week | month. All rates are per this period.',
+'#arriving=100                  <- how much work enters the chain each period',
+'#currency=₹                    <- ₹ | $ | € | £',
+'#value_per_unit=4000           <- what one completed unit is worth to the business',
+'#',
+'# id              short code used by feeds_into. Any text, must be unique.',
+'# step_name       what the step is called. Required.',
+'# capacity        most this step can handle per period when nothing is wrong.',
+'# time_taken_min  minutes one unit spends being worked on here. Drives lead time.',
+'# pass_rate_pct   percent that survives this step. 100 = nothing lost, 60 = 40% drops out.',
+'# cost_per_unit   cost to process one unit here, in the currency above.',
+'# is_bottleneck   yes or no. Yes turns on the throttle below.',
+'# severity_pct    how constraining, 0-95. 40 means the step only delivers 60% of its capacity.',
+'# feeds_into      which step(s) come next. Blank on the last step.',
+'#                 Split flow with a pipe and a share: S3:0.7|S4:0.3',
+'#                 Leave the whole column out and the rows connect top to bottom in order.',
+'# entering        only for the first step, if work enters here at a different rate than #arriving.',
+'# x, y            optional canvas position. Leave blank and the layout is worked out for you.',
+CSV_COLS.join(','),
+'S1,Intake,140,25,96,120,no,0,S2,,,',
+'S2,Verification,95,180,88,250,yes,20,S3,,,',
+'S3,Assessment,110,90,82,400,no,0,S4,,,',
+'S4,Approval,80,960,94,1800,yes,45,,,,'
+].join('\n');
+
+/* ============================== examples ============================== */
+function chain(list, y0){
+  const nodes = list.map((s,i) => newNode(70 + i*236, (y0||160) + (i%2?66:0), s));
+  const edges = nodes.slice(1).map((n,i) => ({ id:uid('e'), from:nodes[i].id, to:n.id, share:1 }));
+  return { nodes, edges };
+}
+const PRESETS = {
+  airindia: () => {
+    const N = (x,y,o) => newNode(x, y, o);
+    const a = N(70,  250, {name:'Demand capture & booking', capacity:130000, procTime:20, pass:62, cost:600});
+    const b = N(306, 250, {name:'Fleet availability', capacity:96000, procTime:60, isBn:true, severity:35, pass:100, cost:3200});
+    const c = N(542, 250, {name:'Cabin retrofit & product', capacity:78000, procTime:45, isBn:true, severity:30, pass:100, cost:300});
+    const d = N(778, 250, {name:'Crew, maintenance & ops', capacity:88000, procTime:90, isBn:true, severity:25, pass:96, cost:2600});
+    const e = N(1014,250, {name:'Airspace & route planning', capacity:90000, procTime:120, isBn:true, severity:20, pass:100, cost:6500});
+    const f = N(1250,110, {name:'Hub transit — DEL/BOM/BLR', capacity:40000, procTime:180, pass:97, cost:900});
+    const g = N(1250,410, {name:'Direct point-to-point', capacity:60000, procTime:60, pass:99, cost:700});
+    const h = N(1486,250, {name:'Onboard product experience', capacity:70000, procTime:480, pass:78, cost:500});
+    const i = N(1722,250, {name:'Repeat booking & loyalty', capacity:80000, procTime:30, pass:90, cost:200});
+    const E = (x,y,s) => ({ id:uid('e'), from:x.id, to:y.id, share:s||1 });
+    return { meta:{demand:120000, unit:'day', unitName:'passenger journeys', value:12000},
+             g:{ nodes:[a,b,c,d,e,f,g,h,i],
+                 edges:[E(a,b),E(b,c),E(c,d),E(d,e),E(e,f,0.45),E(e,g,0.55),E(f,h),E(g,h),E(h,i)] } };
+  },
+  loan: () => ({ meta:{demand:100, unit:'day', unitName:'applications', value:4000}, g:chain([
+    {name:'Application intake', capacity:140, procTime:25, pass:96, cost:120},
+    {name:'Document verification', capacity:95, procTime:180, isBn:true, severity:20, pass:88, cost:250},
+    {name:'Credit assessment', capacity:110, procTime:90, pass:82, cost:400},
+    {name:'Legal & valuation', capacity:80, procTime:960, isBn:true, severity:45, pass:94, cost:1800},
+    {name:'Underwriting', capacity:90, procTime:240, pass:93, cost:350},
+    {name:'Sanction letter', capacity:130, procTime:45, cost:60},
+    {name:'Disbursement', capacity:105, procTime:120, cost:200}]) }),
+  funnel: () => ({ meta:{demand:600, unit:'week', unitName:'leads', value:65000}, g:chain([
+    {name:'Inbound leads', capacity:900, procTime:5, pass:45, cost:400},
+    {name:'SDR qualification', capacity:320, procTime:35, isBn:true, severity:30, pass:55, cost:900},
+    {name:'Discovery call', capacity:150, procTime:60, pass:60, cost:1500},
+    {name:'Solution demo', capacity:90, procTime:120, isBn:true, severity:35, pass:65, cost:3000},
+    {name:'Proposal & pricing', capacity:120, procTime:180, pass:70, cost:1200},
+    {name:'Contracting', capacity:100, procTime:480, pass:85, cost:2500}]) }),
+  clinic: () => ({ meta:{demand:420, unit:'day', unitName:'patients', value:900}, g:chain([
+    {name:'Front desk', capacity:520, procTime:6, pass:98, cost:40},
+    {name:'Vitals & triage', capacity:400, procTime:8, cost:70},
+    {name:'Doctor consult', capacity:300, procTime:12, isBn:true, severity:25, pass:97, cost:320},
+    {name:'Diagnostics', capacity:180, procTime:45, isBn:true, severity:30, pass:95, cost:450},
+    {name:'Review & prescribe', capacity:280, procTime:9, cost:180},
+    {name:'Pharmacy & billing', capacity:450, procTime:7, cost:60}]) }),
+  line: () => ({ meta:{demand:180, unit:'day', unitName:'units', value:2200}, g:chain([
+    {name:'Cutting', capacity:200, procTime:12, pass:97, cost:120},
+    {name:'Welding', capacity:150, procTime:22, pass:94, cost:260},
+    {name:'Paint booth', capacity:120, procTime:40, isBn:true, severity:35, pass:90, cost:340},
+    {name:'Assembly', capacity:140, procTime:35, pass:96, cost:410},
+    {name:'Quality check', capacity:125, procTime:18, pass:92, cost:90},
+    {name:'Packing & despatch', capacity:180, procTime:10, cost:70}]) }),
+  prep: () => ({ meta:{demand:380, unit:'week', unitName:'students', value:0}, g:chain([
+    {name:'Registration', capacity:400, procTime:15},
+    {name:'Resume review', capacity:180, procTime:60, isBn:true, severity:25, pass:90},
+    {name:'Aptitude training', capacity:300, procTime:120, pass:85},
+    {name:'Mock interviews', capacity:130, procTime:75, isBn:true, severity:40, pass:80},
+    {name:'Company mapping', capacity:250, procTime:45},
+    {name:'Final interviews', capacity:200, procTime:90, pass:60}]) }),
+  ecom: () => {
+    const a = newNode(70, 250, {name:'Order placed', capacity:1200, procTime:2, pass:97, cost:15});
+    const b = newNode(306, 250, {name:'Payment & fraud check', capacity:1000, procTime:6, pass:93, cost:22});
+    const c = newNode(542, 120, {name:'In-stock picking', capacity:600, procTime:25, pass:98, cost:60});
+    const d = newNode(542, 400, {name:'Backorder sourcing', capacity:160, procTime:2880, isBn:true, severity:45, pass:88, cost:210});
+    const e = newNode(778, 250, {name:'Packing', capacity:700, procTime:12, isBn:true, severity:20, pass:99, cost:45});
+    const f = newNode(1014, 250, {name:'Last-mile delivery', capacity:650, procTime:1440, pass:94, cost:130});
+    const E = (x,y,s) => ({ id:uid('e'), from:x.id, to:y.id, share:s||1 });
+    return { meta:{demand:800, unit:'day', unitName:'orders', value:1600},
+             g:{ nodes:[a,b,c,d,e,f], edges:[E(a,b), E(b,c,0.78), E(b,d,0.22), E(c,e), E(d,e), E(e,f)] } };
+  }
+};
+function loadPreset(k){
+  const p = PRESETS[k]; if(!p) return;
+  const built = p();
+  S.nodes = built.g.nodes; S.edges = built.g.edges;
+  S.demand = built.meta.demand; S.unit = built.meta.unit; S.unitName = built.meta.unitName; S.value = built.meta.value;
+  S.sel = null; S.target = null; S.relief = 0; S.reliefCost = 0;
+  syncTopbar(); wipeDOM(); paint();
+}
+document.getElementById('preset').onchange = ev => { const k = ev.target.value; ev.target.value = ''; loadPreset(k); };
+
+/* boot */
+loadPreset('airindia');
+})();
+</script>
+</body>
+</html>

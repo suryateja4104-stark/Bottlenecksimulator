@@ -1,0 +1,36 @@
+# Flow & Constraint Simulator — master data format
+# 1. Lines starting with # are settings: key=value. Edit the values, keep the keys.
+# 2. The header row below fixes the column order. Keep the header, replace the sample rows.
+# 3. One row per step in the chain. Leave a cell blank to accept the default.
+#unit_name=applications
+#period=day
+#arriving=100
+#currency=₹
+#value_per_unit=4000
+#
+# COLUMN GUIDE
+# id              short code used by feeds_into. Any text, must be unique.
+# step_name       what the step is called. Required — every other column is optional.
+# capacity        most this step can handle per period when nothing is wrong.
+# time_taken_min  minutes one unit spends being worked on here. Drives lead time.
+# pass_rate_pct   percent that survives this step. 100 = nothing lost, 60 = 40% drops out.
+# cost_per_unit   cost to process one unit here, in the currency above.
+# is_bottleneck   yes or no. Yes turns on the throttle below.
+# severity_pct    how constraining, 0-95. 40 means the step delivers only 60% of its capacity.
+# feeds_into      which step comes next. Blank on the last step.
+#                 Split flow with a pipe and a share:  S3:0.7|S4:0.3
+#                 Delete this column entirely and rows connect top to bottom in order.
+# entering        only for a first step, if work enters there at a rate other than #arriving.
+# x, y            optional canvas position. Leave blank and the layout is worked out for you.
+#
+# SETTINGS GUIDE
+# unit_name       what flows: orders, patients, leads, tonnes, passenger journeys
+# period          hour | day | week | month. Every rate in this file is per this period.
+# arriving        how much work enters the chain each period
+# currency        ₹ | $ | € | £
+# value_per_unit  what one completed unit is worth to the business
+id,step_name,capacity,time_taken_min,pass_rate_pct,cost_per_unit,is_bottleneck,severity_pct,feeds_into,entering,x,y
+S1,Intake,140,25,96,120,no,0,S2,,,
+S2,Verification,95,180,88,250,yes,20,S3,,,
+S3,Assessment,110,90,82,400,no,0,S4,,,
+S4,Approval,80,960,94,1800,yes,45,,,,

@@ -1,0 +1,18 @@
+# Air India value chain — illustrative model built from the case narrative
+# Capacity, pass rates and costs are placeholders that reproduce the case's shape, not audited figures.
+# Replace them with your own numbers and re-upload.
+#unit_name=passenger journeys
+#period=day
+#arriving=120000
+#currency=₹
+#value_per_unit=12000
+id,step_name,capacity,time_taken_min,pass_rate_pct,cost_per_unit,is_bottleneck,severity_pct,feeds_into,entering,x,y
+S1,Demand capture & booking,130000,20,62,600,no,0,S2,,70,250
+S2,Fleet availability,96000,60,100,3200,yes,35,S3,,306,250
+S3,Cabin retrofit & product,78000,45,100,300,yes,30,S4,,542,250
+S4,"Crew, maintenance & ops",88000,90,96,2600,yes,25,S5,,778,250
+S5,Airspace & route planning,90000,120,100,6500,yes,20,S6:0.45|S7:0.55,,1014,250
+S6,Hub transit — DEL/BOM/BLR,40000,180,97,900,no,0,S8,,1250,110
+S7,Direct point-to-point,60000,60,99,700,no,0,S8,,1250,410
+S8,Onboard product experience,70000,480,78,500,no,0,S9,,1486,250
+S9,Repeat booking & loyalty,80000,30,90,200,no,0,,,1722,250

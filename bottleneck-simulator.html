@@ -34,7 +34,8 @@ button{cursor:pointer}
   border:1px solid var(--edge);border-radius:var(--r);box-shadow:var(--shadow);
 }
 .app{height:100vh;display:flex;flex-direction:column;gap:12px;padding:12px}
-.topbar{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;flex-wrap:wrap}
+.topbar-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;padding-top:8px;border-top:1px solid var(--hair)}
 .brand{display:flex;flex-direction:column;line-height:1;margin-right:4px}
 .brand b{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:18px;letter-spacing:-.02em}
 .brand span{font-family:'Chivo Mono',monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
@@ -195,9 +196,72 @@ table.grid th.r,table.grid td.r{text-align:right}
 .err{margin-top:10px;padding:10px 12px;border-radius:11px;background:rgba(201,59,55,.1);
   border:1px solid rgba(201,59,55,.3);color:#8C1E1B;font-size:12.5px;line-height:1.55;white-space:pre-wrap}
 .err[hidden]{display:none}
-@media (max-width:1100px){
-  body{overflow:auto}.app{height:auto}main{flex-direction:column}
-  #stage{height:64vh;flex:none}.rail{width:auto;flex:none;overflow:visible}
+/* ---------- How-to-Use overlay ---------- */
+.htu-sheet{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(11,42,59,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.htu-sheet[hidden]{display:none}
+.htu-card{width:min(820px,100%);max-height:90vh;overflow-y:auto;display:flex;flex-direction:column;
+  padding:24px 26px 26px;background:rgba(255,255,255,.88);
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  border:1px solid rgba(255,255,255,.85);border-radius:22px;box-shadow:0 24px 60px -16px rgba(18,94,147,.4)}
+.htu-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+.htu-head b{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:24px;letter-spacing:-.025em}
+.htu-head p{margin:6px 0 0;font-size:13px;color:var(--ink-2);line-height:1.5}
+.htu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:20px}
+.htu-tile{background:linear-gradient(135deg,rgba(34,184,207,.07),rgba(30,127,194,.06));
+  border:1px solid rgba(34,184,207,.22);border-radius:14px;padding:14px 15px}
+.htu-tile .icon{font-size:22px;margin-bottom:8px;line-height:1}
+.htu-tile h4{margin:0 0 5px;font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+.htu-tile p{margin:0;font-size:12px;color:var(--ink-2);line-height:1.55}
+.htu-section{margin-bottom:18px}
+.htu-section h3{font-family:'Chivo Mono',monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:500;margin:0 0 10px;padding-bottom:7px;border-bottom:1px solid var(--hair)}
+.htu-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.htu-list li{display:flex;gap:10px;font-size:12.5px;color:var(--ink-2);line-height:1.5}
+.htu-list li .bul{flex:0 0 20px;height:20px;border-radius:50%;background:linear-gradient(135deg,var(--water-1),var(--water-2));
+  color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.htu-tip{background:rgba(18,135,111,.08);border:1px solid rgba(18,135,111,.22);border-radius:12px;
+  padding:12px 14px;font-size:12px;color:var(--ink-2);line-height:1.6;margin-bottom:18px}
+.htu-tip strong{color:var(--ok)}
+.htu-colors{display:flex;flex-wrap:wrap;gap:10px;margin-top:2px}
+.htu-color{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2)}
+.htu-color i{width:11px;height:11px;border-radius:3px;flex:0 0 11px}
+/* ---------- hamburger + mobile nav ---------- */
+.burger{display:none;flex-direction:column;gap:5px;background:none;border:0;padding:8px;cursor:pointer;border-radius:9px;transition:.15s}
+.burger:hover{background:rgba(255,255,255,.5)}
+.burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--ink);transition:.25s}
+.mobile-nav{display:none}
+@media (max-width:768px){
+  body{overflow:auto}
+  .app{height:auto;padding:8px;gap:8px}
+  .topbar{padding:8px 10px;gap:8px;flex-wrap:nowrap;align-items:center;position:relative}
+  .brand b{font-size:15px}
+  .brand span{display:none}
+  .sep{display:none}
+  /* hide all fields by default on mobile; show in expanded state */
+  .topbar-controls{display:none;width:100%;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--hair);margin-top:2px}
+  .topbar-controls.open{display:flex}
+  .topbar-controls .field{flex:1;min-width:140px}
+  .topbar-controls .inp{font-size:14px;padding:8px 10px;width:100%}
+  .topbar-controls .inp.wide{width:100%}
+  .topbar-controls select.inp{width:auto}
+  .topbar-controls .btn{padding:9px 14px;font-size:14px}
+  .topbar-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--hair);margin-top:2px;width:100%}
+  .topbar-actions .btn{flex:1;text-align:center;padding:9px 10px;font-size:13px}
+  .burger{display:flex}
+  main{flex-direction:column;gap:8px}
+  #stage{height:55vmax;flex:none;min-height:300px}
+  .rail{width:auto;flex:none;overflow:visible;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rail .card{min-width:0}
+  .htu-grid{grid-template-columns:1fr 1fr}
+  .htu-card{padding:18px 16px 20px}
+  .sheet-card{padding:14px 14px 16px}
+}
+@media (max-width:480px){
+  .rail{grid-template-columns:1fr}
+  #stage{height:60vmax}
+  .htu-grid{grid-template-columns:1fr}
+  .topbar-controls .field{min-width:0;width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 </style>
@@ -207,36 +271,42 @@ table.grid th.r,table.grid td.r{text-align:right}
 
   <header class="topbar glass">
     <div class="brand"><b>Flow &amp; Constraint Simulator</b><span>value chain · capacity · quality · money</span></div>
-    <div class="sep"></div>
-    <div class="field">
-      <label for="demand">Work arriving</label>
-      <input class="inp" id="demand" type="number" min="0" step="1" value="100">
-      <input class="inp wide" id="unitName" value="applications" aria-label="What flows through the chain">
-      <label for="unit">per</label>
-      <select class="inp" id="unit"><option>hour</option><option selected>day</option><option>week</option><option>month</option></select>
-    </div>
-    <div class="sep"></div>
-    <div class="field">
-      <label for="value">Worth each</label>
-      <select class="inp" id="cur"><option selected>₹</option><option>$</option><option>€</option><option>£</option></select>
-      <input class="inp" id="value" type="number" min="0" step="1" value="4000">
-    </div>
-    <div class="sep"></div>
-    <button class="btn primary" id="addStep">Add step</button>
-    <select class="inp" id="preset">
-      <option value="">Load an example…</option>
-      <option value="airindia">Air India turnaround</option>
-      <option value="loan">Home loan processing</option>
-      <option value="funnel">B2B sales funnel</option>
-      <option value="clinic">Outpatient clinic</option>
-      <option value="line">Assembly line</option>
-      <option value="ecom">E-commerce fulfilment</option>
-      <option value="prep">Placement prep pipeline</option>
-    </select>
+    <!-- hamburger for mobile -->
+    <button class="burger" id="burgerBtn" aria-label="Toggle controls" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
     <div class="spacer"></div>
+    <!-- desktop: always visible action buttons -->
+    <button class="btn" id="howtoBtn" title="How to use">How to use</button>
     <button class="btn" id="importBtn">Import data</button>
     <button class="btn ghost" id="exportBtn">Save CSV</button>
     <button class="btn ghost" id="clearBtn">Clear</button>
+    <!-- collapsible controls row (always visible on desktop, toggleable on mobile) -->
+    <div class="topbar-controls" id="topbarControls">
+      <div class="field">
+        <label for="demand">Work arriving</label>
+        <input class="inp" id="demand" type="number" min="0" step="1" value="100">
+        <input class="inp wide" id="unitName" value="applications" aria-label="What flows through the chain">
+        <label for="unit">per</label>
+        <select class="inp" id="unit"><option>hour</option><option selected>day</option><option>week</option><option>month</option></select>
+      </div>
+      <div class="field">
+        <label for="value">Worth each</label>
+        <select class="inp" id="cur"><option selected>₹</option><option>$</option><option>€</option><option>£</option></select>
+        <input class="inp" id="value" type="number" min="0" step="1" value="4000">
+      </div>
+      <button class="btn primary" id="addStep">+ Add step</button>
+      <select class="inp" id="preset">
+        <option value="">Load an example…</option>
+        <option value="airindia">Air India turnaround</option>
+        <option value="loan">Home loan processing</option>
+        <option value="funnel">B2B sales funnel</option>
+        <option value="clinic">Outpatient clinic</option>
+        <option value="line">Assembly line</option>
+        <option value="ecom">E-commerce fulfilment</option>
+        <option value="prep">Placement prep pipeline</option>
+      </select>
+    </div>
   </header>
 
   <main>
@@ -1239,9 +1309,115 @@ function loadPreset(k){
 }
 document.getElementById('preset').onchange = ev => { const k = ev.target.value; ev.target.value = ''; loadPreset(k); };
 
+/* ============================== burger menu ============================== */
+const burgerBtn = document.getElementById('burgerBtn');
+const topbarControls = document.getElementById('topbarControls');
+burgerBtn.onclick = () => {
+  const open = topbarControls.classList.toggle('open');
+  burgerBtn.setAttribute('aria-expanded', open);
+  const spans = burgerBtn.querySelectorAll('span');
+  if(open){
+    spans[0].style.transform = 'translateY(7px) rotate(45deg)';
+    spans[1].style.opacity = '0';
+    spans[2].style.transform = 'translateY(-7px) rotate(-45deg)';
+  } else {
+    spans[0].style.transform = ''; spans[1].style.opacity = ''; spans[2].style.transform = '';
+  }
+};
+
 /* boot */
 loadPreset('airindia');
 })();
 </script>
+
+<!-- ============================= HOW TO USE OVERLAY ============================= -->
+<div class="htu-sheet" id="htuSheet" hidden>
+  <div class="htu-card glass">
+    <div class="htu-head">
+      <div>
+        <b>How to Use</b>
+        <p>Flow &amp; Constraint Simulator — find where your process chokes and what it costs you.</p>
+      </div>
+      <button class="btn ghost" id="htuClose" style="flex:0 0 auto">Close ✕</button>
+    </div>
+
+    <!-- 4-concept tiles -->
+    <div class="htu-grid">
+      <div class="htu-tile">
+        <div class="icon">🔵</div>
+        <h4>Step nodes</h4>
+        <p>Each box is a process step. Water fill = how loaded it is. Drag to reposition. Double-click the canvas to add a new step.</p>
+      </div>
+      <div class="htu-tile">
+        <div class="icon">〰️</div>
+        <h4>Pipes (connections)</h4>
+        <p>Drag the blue dot on a step's right edge onto another step to connect them. Thicker pipe = more flow. Click a pipe to select &amp; delete it.</p>
+      </div>
+      <div class="htu-tile">
+        <div class="icon">🔶</div>
+        <h4>Bottleneck</h4>
+        <p>The step with the highest load is your constraint. Mark it as a bottleneck to throttle it and run relief scenarios on the right panel.</p>
+      </div>
+      <div class="htu-tile">
+        <div class="icon">📊</div>
+        <h4>Right panel</h4>
+        <p>Shows throughput, value, lead time, where work is lost, and a what-if slider to see how much relief is worth.</p>
+      </div>
+    </div>
+
+    <!-- step-by-step -->
+    <div class="htu-section">
+      <h3>Step-by-step workflow</h3>
+      <ul class="htu-list">
+        <li><span class="bul">1</span><span><strong>Set global inputs</strong> in the top bar — how much work arrives per period, what each completed unit is worth, and your currency.</span></li>
+        <li><span class="bul">2</span><span><strong>Load an example</strong> from the "Load an example…" dropdown, or click <em>Import data</em> to paste in your own process via an LLM (see the Template tab inside Import data).</span></li>
+        <li><span class="bul">3</span><span><strong>Read the canvas</strong> — steps filling up (darker blue) are under pressure. A pulsing red outline means fully saturated. Queue bars above a step mean work is piling up.</span></li>
+        <li><span class="bul">4</span><span><strong>Select a step</strong> to edit its capacity, processing time, pass rate, and cost in the Step Settings panel on the right.</span></li>
+        <li><span class="bul">5</span><span><strong>Mark a bottleneck</strong> using the toggle in Step Settings, then drag the "Constraint relieved by" slider to model the value of fixing it.</span></li>
+        <li><span class="bul">6</span><span><strong>Save your chain</strong> as CSV using "Save CSV" in the top bar. Re-import it any time via Import data → Paste result.</span></li>
+      </ul>
+    </div>
+
+    <!-- colour legend -->
+    <div class="htu-section">
+      <h3>Colour guide</h3>
+      <div class="htu-colors">
+        <div class="htu-color"><i style="background:linear-gradient(90deg,#22B8CF,#1E7FC2)"></i>Normal flow</div>
+        <div class="htu-color"><i style="background:#D9761F"></i>Bottleneck / throttled</div>
+        <div class="htu-color"><i style="background:#C93B37"></i>Saturated (100 % load)</div>
+        <div class="htu-color"><i style="background:#8E7CC3"></i>Quality drop-off</div>
+        <div class="htu-color"><i style="background:#12876F"></i>Positive / gain</div>
+      </div>
+    </div>
+
+    <!-- LLM tip -->
+    <div class="htu-tip">
+      <strong>💡 Fastest way to model your own process:</strong> Click <strong>Import data</strong> → open the <strong>Template</strong> tab → <strong>Copy template to clipboard</strong> → paste into ChatGPT, Claude, or Gemini → describe your process → copy the reply → go to <strong>2 · Paste result</strong> → <strong>Build the flow</strong>. Done in under 2 minutes.
+    </div>
+
+    <!-- keyboard shortcuts -->
+    <div class="htu-section" style="margin-bottom:0">
+      <h3>Keyboard &amp; gestures</h3>
+      <ul class="htu-list">
+        <li><span class="bul" style="font-size:9px;border-radius:5px;width:auto;padding:0 5px">Del</span><span>Delete the selected step or pipe</span></li>
+        <li><span class="bul" style="font-size:9px;border-radius:5px;width:auto;padding:0 5px">Esc</span><span>Close any open overlay</span></li>
+        <li><span class="bul">✥</span><span>Drag a step by its body to reposition it on the canvas</span></li>
+        <li><span class="bul">●</span><span>Drag the blue port (right edge of a step) to draw a pipe to another step</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+/* How-to-use overlay — runs after DOM element exists */
+(function(){
+  const htuSheet = document.getElementById('htuSheet');
+  document.getElementById('howtoBtn').onclick = function(){ htuSheet.hidden = false; };
+  document.getElementById('htuClose').onclick  = function(){ htuSheet.hidden = true; };
+  htuSheet.addEventListener('pointerdown', function(ev){ if(ev.target === htuSheet) htuSheet.hidden = true; });
+  document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && !htuSheet.hidden) htuSheet.hidden = true; });
+})();
+</script>
+
 </body>
 </html>
